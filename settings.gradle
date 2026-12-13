@@ -1,3 +1,2 @@
 rootProject.name = 'spock-issues'
 include 'example'
-include 'example-standalone'
