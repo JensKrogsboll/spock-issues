@@ -29,7 +29,7 @@ tasks.register('verifyIssueReport') {
     def filtered = project.hasProperty('issueTags') || providers.environmentVariable('SPOCK_ISSUES').isPresent()
     doLast {
         def dir = spockReportDir.get().asFile
-        assert new File(dir, 'index.html').isFile()
+        assert new File(dir, 'index.html').isFile() // spock-reports standard index
         def report = new File(dir, 'issues.html')
         assert report.isFile()
         def html = report.getText('UTF-8')
