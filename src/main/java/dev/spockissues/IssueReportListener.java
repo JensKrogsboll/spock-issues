@@ -71,6 +71,7 @@ public final class IssueReportListener implements TestExecutionListener {
 
     private void writeReport() throws IOException {
         String directory = System.getProperty("com.athaydes.spockframework.report.outputDir", "build/spock-reports");
+        String issueBaseUrl = System.getProperty("spock.issues.baseUrl", "").trim();
         Path output = Path.of(directory);
         Files.createDirectories(output);
         Map<String, List<Entry>> index = new TreeMap<>();
@@ -80,7 +81,11 @@ public final class IssueReportListener implements TestExecutionListener {
                 + "<a href='index.html'>Specifications</a><h1>Tests by issue</h1><p>Current test plan only; filtered or undiscovered features are not coverage evidence.</p>");
         html.append("<p>").append(index.size()).append(" issues / ").append(entries.size()).append(" tagged features</p>");
         for (var group : index.entrySet()) {
-            html.append("<h2>").append(escape(group.getKey())).append("</h2><table><thead><tr><th>Specification</th><th>Feature</th><th>Result</th></tr></thead><tbody>");
+            String issueId = group.getKey();
+            String issueHeading = issueBaseUrl.isEmpty()
+                ? escape(issueId)
+                : "<a href='" + escape(issueBaseUrl + issueId) + "'>" + escape(issueId) + "</a>";
+            html.append("<h2>").append(issueHeading).append("</h2><table><thead><tr><th>Specification</th><th>Feature</th><th>Result</th></tr></thead><tbody>");
             group.getValue().sort(Comparator.comparing(Entry::spec).thenComparing(Entry::feature));
             for (Entry entry : group.getValue()) {
                 html.append("<tr><td><a href='").append(escape(entry.spec())).append(".html'>").append(escape(entry.spec()))

@@ -21,6 +21,7 @@ test {
     maxParallelForks = 1
     inputs.property('SPOCK_ISSUES', providers.environmentVariable('SPOCK_ISSUES').orElse(''))
     systemProperty 'com.athaydes.spockframework.report.outputDir', spockReportDir.get().asFile.absolutePath
+    systemProperty 'spock.issues.baseUrl', 'https://issues.example.com/browse/'
     outputs.dir(spockReportDir)
 }
 
@@ -33,7 +34,7 @@ tasks.register('verifyIssueReport') {
         def report = new File(dir, 'issues.html')
         assert report.isFile()
         def html = report.getText('UTF-8')
-        assert html.contains('PAY-123')
+        assert html.contains('https://issues.example.com/browse/PAY-123')
         assert html.contains('demo.PaymentSpec.html')
         assert html.contains('demo.OtherSpec.html')
         assert !html.contains('untagged feature')
