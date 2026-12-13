@@ -1,6 +1,7 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
+    id 'signing'
 }
 group = 'dev.spockissues' // replace with your verified Maven Central namespace
 version = '0.1.0-SNAPSHOT'
@@ -13,6 +14,10 @@ java {
 tasks.withType(JavaCompile).configureEach {
     options.release = 17
 }
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
 dependencies {
     compileOnly "org.spockframework:spock-core:${spockVersion}"
     compileOnly "org.junit.platform:junit-platform-launcher:${junitPlatformVersion}"
@@ -24,7 +29,45 @@ publishing {
             pom {
                 name = 'Spock Issues'
                 description = 'Issue-based Spock test selection and HTML index'
+                url = 'https://github.com/JensKrogsboll/spock-issues'
+                licenses {
+                    license {
+                        name = 'Apache License, Version 2.0'
+                        url = 'https://www.apache.org/licenses/LICENSE-2.0'
+                    }
+                }
+                developers {
+                    developer {
+                        id = 'JensKrogsboll'
+                    }
+                }
+                scm {
+                    connection = 'scm:git:git://github.com/JensKrogsboll/spock-issues.git'
+                    developerConnection = 'scm:git:ssh://github.com/JensKrogsboll/spock-issues.git'
+                    url = 'https://github.com/JensKrogsboll/spock-issues'
+                }
             }
         }
+    }
+    repositories {
+        maven {
+            name = 'central'
+            url = version.endsWith('-SNAPSHOT')
+                ? uri('https://central.sonatype.com/repository/maven-snapshots/')
+                : uri('https://central.sonatype.com/api/v1/publisher/upload')
+            credentials {
+                username = findProperty('centralUsername') ?: System.getenv('CENTRAL_USERNAME') ?: ''
+                password = findProperty('centralPassword') ?: System.getenv('CENTRAL_PASSWORD') ?: ''
+            }
+        }
+    }
+}
+signing {
+    required = !version.endsWith('-SNAPSHOT')
+    def signingKey = findProperty('signingKey') ?: System.getenv('SIGNING_KEY')
+    def signingPassword = findProperty('signingPassword') ?: System.getenv('SIGNING_PASSWORD') ?: ''
+    if (signingKey) {
+        useInMemoryPgpKeys(signingKey as String, signingPassword as String)
+        sign publishing.publications.mavenJava
     }
 }
