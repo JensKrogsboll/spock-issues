@@ -16,8 +16,6 @@ tasks.withType(JavaCompile).configureEach {
 dependencies {
     compileOnly "org.spockframework:spock-core:${spockVersion}"
     compileOnly "org.junit.platform:junit-platform-launcher:${junitPlatformVersion}"
-    runtimeOnly "com.athaydes:spock-reports:${spockReportsVersion}"
-    runtimeOnly "org.junit.platform:junit-platform-launcher:${junitPlatformVersion}"
 }
 publishing {
     publications {
