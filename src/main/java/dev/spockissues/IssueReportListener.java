@@ -1,0 +1,98 @@
+package dev.spockissues;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import org.junit.platform.engine.TestExecutionResult;
+import org.junit.platform.engine.support.descriptor.ClassSource;
+import org.junit.platform.launcher.*;
+
+/** Independent companion report; does not replace Spock Reports' creator. */
+public final class IssueReportListener implements TestExecutionListener {
+    private record Entry(String spec, String feature, Set<String> issues, String result) {}
+    private final Map<String, Entry> entries = new ConcurrentHashMap<>();
+    private volatile TestPlan plan;
+    private final Map<String, Set<String>> iterationResults = new ConcurrentHashMap<>();
+
+    @Override public void testPlanExecutionStarted(TestPlan plan) {
+        this.plan = plan;
+        entries.clear();
+        iterationResults.clear();
+    }
+
+    @Override public void executionFinished(TestIdentifier id, TestExecutionResult result) {
+        record(id, result.getStatus().name());
+    }
+
+    @Override public void executionSkipped(TestIdentifier id, String reason) {
+        record(id, "SKIPPED");
+        if (id.isContainer()) for (TestIdentifier child : plan.getDescendants(id)) record(child, "SKIPPED");
+    }
+
+    private void record(TestIdentifier id, String status) {
+        if (!id.getUniqueId().startsWith("[engine:spock]")) return;
+        // Record feature nodes, not individual data iterations. Spock feature nodes
+        // are identified by their final unique-id segment (including parameterized features).
+        var segments = org.junit.platform.engine.UniqueId.parse(id.getUniqueId()).getSegments();
+        if (segments.get(segments.size() - 1).getType().equals("iteration")) {
+            String iterationStatus = status;
+            plan.getParent(id).ifPresent(parent -> iterationResults
+                .computeIfAbsent(parent.getUniqueId(), key -> ConcurrentHashMap.newKeySet()).add(iterationStatus));
+            return;
+        }
+        if (!segments.get(segments.size() - 1).getType().equals("feature")) return;
+        Set<String> children = iterationResults.getOrDefault(id.getUniqueId(), Set.of());
+        if (children.contains("FAILED")) status = "FAILED";
+        else if (status.equals("SUCCESSFUL") && !children.isEmpty()) {
+            if (children.contains("ABORTED")) status = "ABORTED";
+            else if (children.contains("SKIPPED")) status = "SKIPPED";
+        }
+        Set<String> issues = new TreeSet<>();
+        String spec = null;
+        TestIdentifier node = id;
+        while (node != null) {
+            node.getTags().forEach(tag -> {
+                if (tag.getName().startsWith(IssueTagExtension.PREFIX))
+                    issues.add(tag.getName().substring(IssueTagExtension.PREFIX.length()));
+            });
+            if (node.getSource().orElse(null) instanceof ClassSource source) spec = source.getClassName();
+            node = plan.getParent(node).orElse(null);
+        }
+        if (spec == null || issues.isEmpty()) return;
+        entries.put(id.getUniqueId(), new Entry(spec, id.getDisplayName(), Set.copyOf(issues), status));
+    }
+
+    @Override public void testPlanExecutionFinished(TestPlan ignored) {
+        try { writeReport(); }
+        catch (IOException e) { throw new UncheckedIOException("Cannot write issues.html", e); }
+    }
+
+    private void writeReport() throws IOException {
+        String directory = System.getProperty("com.athaydes.spockframework.report.outputDir", "build/spock-reports");
+        Path output = Path.of(directory);
+        Files.createDirectories(output);
+        Map<String, List<Entry>> index = new TreeMap<>();
+        entries.values().forEach(e -> e.issues().forEach(issue -> index.computeIfAbsent(issue, k -> new ArrayList<>()).add(e)));
+        StringBuilder html = new StringBuilder("<!doctype html><html lang='en'><meta charset='utf-8'><title>Tests by issue</title>"
+                + "<style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse;width:100%}td,th{padding:.6rem;text-align:left;border-bottom:1px solid #ddd}h2{margin-top:2rem}a{color:#175b9e}</style>"
+                + "<a href='index.html'>Specifications</a><h1>Tests by issue</h1><p>Current test plan only; filtered or undiscovered features are not coverage evidence.</p>");
+        html.append("<p>").append(index.size()).append(" issues / ").append(entries.size()).append(" tagged features</p>");
+        for (var group : index.entrySet()) {
+            html.append("<h2>").append(escape(group.getKey())).append("</h2><table><thead><tr><th>Specification</th><th>Feature</th><th>Result</th></tr></thead><tbody>");
+            group.getValue().sort(Comparator.comparing(Entry::spec).thenComparing(Entry::feature));
+            for (Entry entry : group.getValue()) {
+                html.append("<tr><td><a href='").append(escape(entry.spec())).append(".html'>").append(escape(entry.spec()))
+                    .append("</a></td><td>").append(escape(entry.feature())).append("</td><td>").append(escape(entry.result())).append("</td></tr>");
+            }
+            html.append("</tbody></table>");
+        }
+        html.append("</html>");
+        Files.writeString(output.resolve("issues.html"), html, StandardCharsets.UTF_8);
+    }
+
+    static String escape(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+    }
+}

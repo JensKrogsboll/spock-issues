@@ -1,0 +1,39 @@
+plugins { id 'groovy' }
+java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
+dependencies {
+    testImplementation project(':')
+    testImplementation "org.spockframework:spock-core:${spockVersion}"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher:${junitPlatformVersion}"
+    testRuntimeOnly 'org.slf4j:slf4j-simple:2.0.17'
+}
+test {
+    useJUnitPlatform {
+        if (project.hasProperty('issueTags')) includeTags(project.property('issueTags').toString())
+    }
+    maxParallelForks = 1
+    inputs.property('SPOCK_ISSUES', providers.environmentVariable('SPOCK_ISSUES').orElse(''))
+    def reportDir = layout.buildDirectory.dir('spock-reports').get().asFile
+    systemProperty 'com.athaydes.spockframework.report.outputDir', reportDir.absolutePath
+    outputs.dir(reportDir)
+    doFirst { delete reportDir }
+}
+
+tasks.register('verifyIssueReport') {
+    dependsOn test
+    doLast {
+        def dir = layout.buildDirectory.dir('spock-reports').get().asFile
+        assert new File(dir, 'index.html').isFile()
+        def report = new File(dir, 'issues.html')
+        assert report.isFile()
+        def html = report.getText('UTF-8')
+        assert html.contains('PAY-123')
+        assert html.contains('demo.PaymentSpec.html')
+        assert html.contains('demo.OtherSpec.html')
+        assert !html.contains('untagged feature')
+        if (!project.hasProperty('issueTags') && !System.getenv('SPOCK_ISSUES')) {
+            assert html.contains('PAY-100')
+            assert html.contains('PAY-126')
+            assert html.contains('SKIPPED')
+        }
+    }
+}

@@ -1,0 +1,32 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+group = 'dev.spockissues' // replace with your verified Maven Central namespace
+version = '0.1.0-SNAPSHOT'
+allprojects { repositories { mavenCentral() } }
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
+    withSourcesJar()
+    withJavadocJar()
+}
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+}
+dependencies {
+    compileOnly "org.spockframework:spock-core:${spockVersion}"
+    compileOnly "org.junit.platform:junit-platform-launcher:${junitPlatformVersion}"
+    runtimeOnly "com.athaydes:spock-reports:${spockReportsVersion}"
+    runtimeOnly "org.junit.platform:junit-platform-launcher:${junitPlatformVersion}"
+}
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+            pom {
+                name = 'Spock Issues'
+                description = 'Issue-based Spock test selection and HTML index'
+            }
+        }
+    }
+}
