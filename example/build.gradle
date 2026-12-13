@@ -42,6 +42,15 @@ tasks.register('verifyIssueReport') {
             assert html.contains('PAY-100')
             assert html.contains('PAY-126')
             assert html.contains('SKIPPED')
+            // base class @Issue inheritance: ChildSpec inherits BASE-1 from BaseSpec
+            assert html.contains('BASE-1')
+            assert html.contains('demo.ChildSpec.html')
+            // feature names are HTML-escaped
+            assert html.contains('amount &gt; 0 &amp; amount &lt; 100 is valid')
+            assert !html.contains('amount > 0 & amount < 100 is valid')
+            // issue groups appear in deterministic alphabetical order
+            assert html.indexOf('BASE-1') < html.indexOf('ESCAPE-1')
+            assert html.indexOf('ESCAPE-2') < html.indexOf('PAY-100')
         }
     }
 }
