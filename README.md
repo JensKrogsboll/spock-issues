@@ -61,8 +61,11 @@ test {
 ```
 
 ```sh
-./gradlew test -PissueTags=issue-PAY-123          # via project property
+./gradlew test -PissueTags=issue-PAY-123          # single issue
+./gradlew test -PissueTags=has-issue              # all annotated features
 ```
+
+Every feature that carries at least one `@Issue` annotation also receives the synthetic `has-issue` tag, so `-PissueTags=has-issue` selects the full issue-annotated subset without naming specific identifiers.
 
 **By environment variable** (portable, no build file changes):
 

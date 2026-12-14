@@ -9,6 +9,7 @@ import spock.lang.Issue;
 /** Converts native Spock issue metadata to JUnit Platform tags. */
 public final class IssueTagExtension implements IGlobalExtension {
     static final String PREFIX = "issue-";
+    static final TestTag HAS_ISSUE_TAG = TestTag.create("has-issue");
 
     @Override public void visitSpec(SpecInfo spec) {
         Set<String> inherited = new LinkedHashSet<>();
@@ -24,6 +25,7 @@ public final class IssueTagExtension implements IGlobalExtension {
             Set<String> issues = new LinkedHashSet<>(inherited);
             collect(feature.getFeatureMethod().getReflection(), issues);
             for (String issue : issues) feature.addTestTag(TestTag.create(PREFIX + issue));
+            if (!issues.isEmpty()) feature.addTestTag(HAS_ISSUE_TAG);
             if (!selected.isEmpty() && Collections.disjoint(selected, issues)) {
                 feature.setExcluded(true);
             }
