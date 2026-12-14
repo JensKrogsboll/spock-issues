@@ -120,3 +120,5 @@ The Gradle wrapper is included. The example project runs the full test suite —
 | spock-issues | Spock           | JUnit Platform | spock-reports         | Java |
 |-------------|-----------------|----------------|-----------------------|------|
 | 0.1.0       | 2.4-groovy-4.0  | 1.14.1         | 2.5.1-groovy-4.0      | 17+  |
+| 0.1.0       | 2.5-groovy-4.0  | 1.14.4         | 2.5.1-groovy-4.0      | 17+  |
+| 0.1.0       | 2.5-groovy-5.0  | 1.14.4         | 2.6.1-groovy-5.0      | 17+  |
