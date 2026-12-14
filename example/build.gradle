@@ -19,6 +19,7 @@ test {
         if (project.hasProperty('issueTags')) includeTags(project.property('issueTags').toString())
     }
     maxParallelForks = 1
+    ignoreFailures = true
     inputs.property('SPOCK_ISSUES', providers.environmentVariable('SPOCK_ISSUES').orElse(''))
     systemProperty 'com.athaydes.spockframework.report.outputDir', spockReportDir.get().asFile.absolutePath
     systemProperty 'spock.issues.baseUrl', 'https://issues.example.com/browse/'
@@ -42,6 +43,10 @@ tasks.register('verifyIssueReport') {
             assert html.contains('PAY-100')
             assert html.contains('PAY-126')
             assert html.contains('SKIPPED')
+            // deliberately failing spec exercises the FAILED status path
+            assert html.contains('FAIL-1')
+            assert html.contains('FAIL-2')
+            assert html.contains('FAILED')
             // base class @Issue inheritance: ChildSpec inherits BASE-1 from BaseSpec
             assert html.contains('BASE-1')
             assert html.contains('demo.ChildSpec.html')
