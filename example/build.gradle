@@ -29,7 +29,19 @@ test {
 tasks.register('verifyIssueReport') {
     dependsOn test
     def filtered = project.hasProperty('issueTags') || providers.environmentVariable('SPOCK_ISSUES').isPresent()
+    def testResultsDir = layout.buildDirectory.dir('test-results/test').get().asFile
     doLast {
+        // Any failure must come exclusively from the deliberate FailingSpec; anything else is a real breakage.
+        def unexpectedFailures = testResultsDir.listFiles()
+            .findAll { it.name.endsWith('.xml') }
+            .collectMany { f ->
+                def suite = new groovy.xml.XmlSlurper().parse(f)
+                suite.testcase
+                    .findAll { tc -> tc.failure.size() > 0 && (tc.@classname as String) != 'demo.FailingSpec' }
+                    .collect { tc -> "${tc.@classname}.${tc.@name}" }
+            }
+        assert unexpectedFailures.isEmpty() : "Unexpected test failures: $unexpectedFailures"
+
         def dir = spockReportDir.get().asFile
         assert new File(dir, 'index.html').isFile() // spock-reports standard index
         def report = new File(dir, 'issues.html')

@@ -9,6 +9,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
 
     steps:
       - uses: actions/checkout@v4
@@ -24,3 +28,12 @@ jobs:
 
       - name: Build and verify
         run: ./gradlew clean :example:verifyIssueReport
+
+      - name: Publish test report
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: Test results
+          path: example/build/test-results/test/*.xml
+          reporter: java-junit
+          fail-on-error: false
