@@ -14,6 +14,16 @@ jobs:
       checks: write
       pull-requests: write
 
+    strategy:
+      matrix:
+        include:
+          - spockVersion: 2.4-groovy-4.0
+            spockReportsVersion: 2.5.1-groovy-4.0
+          - spockVersion: 2.5-groovy-4.0
+            spockReportsVersion: 2.5.1-groovy-4.0
+          - spockVersion: 2.5-groovy-5.0
+            spockReportsVersion: 2.6.1-groovy-5.0
+
     steps:
       - uses: actions/checkout@v4
 
@@ -26,14 +36,14 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build and verify
-        run: ./gradlew clean :example:verifyIssueReport
+      - name: Build and verify (${{ matrix.spockVersion }})
+        run: ./gradlew clean :example:verifyIssueReport -PspockVersion=${{ matrix.spockVersion }} -PspockReportsVersion=${{ matrix.spockReportsVersion }}
 
-      - name: Publish test report
+      - name: Publish test report (${{ matrix.spockVersion }})
         uses: dorny/test-reporter@v1
         if: always()
         with:
-          name: Test results
+          name: Test results (${{ matrix.spockVersion }})
           path: example/build/test-results/test/*.xml
           reporter: java-junit
           fail-on-error: false
