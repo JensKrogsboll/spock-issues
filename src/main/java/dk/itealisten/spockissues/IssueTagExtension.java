@@ -1,4 +1,4 @@
-package dev.spockissues;
+package dk.itealisten.spockissues;
 
 import java.util.*;
 import java.lang.reflect.AnnotatedElement;

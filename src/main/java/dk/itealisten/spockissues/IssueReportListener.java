@@ -1,4 +1,4 @@
-package dev.spockissues;
+package dk.itealisten.spockissues;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
