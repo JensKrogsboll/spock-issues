@@ -3,7 +3,7 @@ plugins {
     id 'maven-publish'
     id 'signing'
 }
-group = 'dev.spockissues' // replace with your verified Maven Central namespace
+group = 'dk.itealisten'
 version = '0.1.0-SNAPSHOT'
 allprojects { repositories { mavenCentral() } }
 java {
