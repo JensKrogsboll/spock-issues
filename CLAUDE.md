@@ -62,3 +62,27 @@ Develop a small, reliable, zero-configuration Spock extension for issue-based te
 ## Definition of done
 
 A fresh consumer project can install the published JAR, annotate its Spock tests with issues, selectively execute those tests and generate an issue-indexed HTML report without registering extensions manually.
+
+## IntelliJ IDEA integration
+
+When IntelliJ MCP is available, prefer it for:
+
+- Resolving Java symbols and dependency APIs.
+- Inspecting compiled library classes.
+- Semantic refactoring.
+- Code inspections and diagnostics.
+
+Prefer ordinary filesystem and shell tools for simple operations.
+
+Avoid redundant investigations using both toolsets.
+
+Gradle remains the authoritative build and test mechanism. The project must remain fully buildable without IntelliJ or MCP.
+
+## Git operations
+
+- Never stage files, create commits, push branches, create tags or publish releases without explicit user authorization for that specific operation.
+- Authorization to implement changes does not imply authorization to commit or push them.
+- Authorization to commit does not imply authorization to push.
+- After completing an implementation task, summarize the changes and test results, then stop.
+- The user retains control over the Git lifecycle.
+- If a tool operation is rejected, do not retry it through another mechanism.
