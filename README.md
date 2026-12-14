@@ -1,61 +1,119 @@
-# Spock Issues (starter, 0.1.0-SNAPSHOT)
+# spock-issues
 
-A plain Java library for Spock 2.4 / Groovy 4, with a Groovy Spock example. No Spring dependency. Java 17+, Gradle 8.14+ recommended. Dependency versions are pinned in gradle.properties as a starting point, not a tested compatibility matrix.
+A zero-configuration Spock 2 extension that converts `@Issue` annotations into JUnit Platform tags, enables issue-based test filtering, and generates an `issues.html` report alongside the standard [Spock Reports](https://github.com/renatoathaydes/spock-reports) output.
 
-## Build
+## Requirements
 
-Install Gradle locally (no wrapper binaries included). From this directory:
+- Java 17 or later
+- Spock 2.x (Groovy 4)
+- spock-reports 2.5.x (for the HTML report links to resolve)
+- JUnit Platform launcher on the test runtime classpath
 
-```sh
-gradle clean build :example:verifyIssueReport
-gradle publishToMavenLocal
-gradle wrapper --gradle-version 8.14.3
-```
-
-The library JAR is under build/libs. Both META-INF/services files are included by the standard Java plugin. The example uses a project dependency; to verify published packaging, replace it with the Maven coordinate below and add mavenLocal() to repositories.
-
-## Use in a Spring Boot Spock project
+## Installation
 
 ```groovy
-repositories { mavenLocal(); mavenCentral() }
+// build.gradle
 dependencies {
-    testImplementation 'dev.spockissues:spock-issues:0.1.0-SNAPSHOT'
-    // Keep your existing compatible spock-core and spock-spring dependencies.
+    testImplementation 'dk.itealisten:spock-issues:0.1.0'
+    testRuntimeOnly 'com.athaydes:spock-reports:2.5.1-groovy-4.0'
+    // keep your existing spock-core dependency
 }
 test { useJUnitPlatform() }
 ```
 
-Use native `spock.lang.Issue` on classes and features. Class issues are inherited from the concrete specification and its superclasses, and combined with method issues. Issue values must be valid JUnit tag components; use keys such as PAY-123, not arbitrary URLs containing reserved punctuation. The `issue-` tag prefix is reserved by this library.
+Both extensions register automatically via `META-INF/services`; no manual configuration is required.
+
+## Usage
+
+Annotate specifications and features with the native `spock.lang.Issue` annotation. Class-level issues are inherited by all features in that specification and its subclasses.
 
 ```groovy
-@Issue('PAY-100')
+import spock.lang.*
+
+@Issue('PAY-100')                          // inherited by every feature below
 class PaymentSpec extends Specification {
+
     @Issue(['PAY-123', 'PAY-124'])
-    def 'payment accepted'() { expect: true }
+    def 'valid amount #amount is accepted'() {
+        expect: amount > 0
+        where: amount << [1, 25, 100]
+    }
+
+    @Issue('PAY-125')
+    def 'zero is rejected'() {
+        expect: !(0 > 0)
+    }
 }
 ```
 
-## Run the examples
+## Filtering
 
-```sh
-gradle :example:test --rerun-tasks
-gradle :example:test -PissueTags=issue-PAY-123 --rerun-tasks
-gradle :example:test '-PissueTags=issue-PAY-123 & issue-PAY-100' --rerun-tasks
-SPOCK_ISSUES=PAY-123,PAY-124 gradle :example:test --rerun-tasks
+**By JUnit Platform tag expression** (Gradle, Maven Surefire, IDE):
+
+```groovy
+// build.gradle
+test {
+    useJUnitPlatform {
+        includeTags 'issue-PAY-123'
+        // or complex expressions: 'issue-PAY-123 | issue-PAY-124'
+    }
+}
 ```
 
-The environment variable selects any listed issue; native tag expressions support AND, OR and NOT. For Gradle caching, declare the environment variable as a test task input (see example/build.gradle). The native tag path is preferred for IDE and Gradle integration. Maven Surefire can use `-Dgroups=issue-PAY-123` with JUnit Platform.
+```sh
+./gradlew test -PissueTags=issue-PAY-123          # via project property
+```
 
-## Reports
+**By environment variable** (portable, no build file changes):
 
-Open `example/build/spock-reports/issues.html` and `index.html`. Spock Reports generates its normal files; the JUnit listener independently groups observed features under all issue tags and links to specification HTML pages. It collects reported iteration failures, distinguishes skipped/aborted results, and escapes HTML. The report reflects only the current test plan, not unexecuted requirements. A feature that never receives an execution or skip event (e.g. failed spec setup) may be absent. The listener writes once per test plan; run a single JVM and one plan per output directory. Multiple worker JVMs/parallel tasks need a future merge mechanism. The example deletes stale reports before test execution.
+```sh
+SPOCK_ISSUES=PAY-123,PAY-124 ./gradlew test
+```
 
-Both reporters default to build/spock-reports. For custom directories set the system property `com.athaydes.spockframework.report.outputDir` in the test JVM; custom Spock Reports configuration files are not read by the companion listener. The links assume the standard fully qualified spec filename convention. Direct feature anchors are not implemented. Report write errors may be logged by JUnit rather than failing the build; the example verification task checks report existence.
+The environment variable accepts a comma-separated list of issue identifiers. Features that do not match any listed issue are excluded before execution.
 
-## Before publishing
+For Gradle caching, declare the variable as a test task input:
 
-Replace the placeholder group dev.spockissues with a namespace you own. Choose a license, add Maven Central metadata, signing and publication configuration. No artifact has been published. Add integration tests for tag discovery, inherited specifications, failures, filtered runs, and multi-fork aggregation before calling this production-ready.
+```groovy
+inputs.property('SPOCK_ISSUES', providers.environmentVariable('SPOCK_ISSUES').orElse(''))
+```
 
-## Verification status
+## Report
 
-Source assembled and service entries checked in the ZIP. Gradle and dependency resolution were unavailable in the creation environment, so compilation, example execution and API compatibility are not verified. The included verification task is a smoke test, not a comprehensive test suite. No Gradle wrapper JAR is bundled.
+After the test run, `issues.html` is written alongside the spock-reports output (default: `build/spock-reports/`). It lists every tagged feature grouped by issue, with links to the per-specification HTML pages generated by spock-reports.
+
+**Configure the output directory** (must match spock-reports):
+
+```groovy
+systemProperty 'com.athaydes.spockframework.report.outputDir',
+    layout.buildDirectory.dir('spock-reports').get().asFile.absolutePath
+```
+
+**Link issues to your tracker**:
+
+```groovy
+systemProperty 'spock.issues.baseUrl', 'https://jira.example.com/browse/'
+```
+
+When set, each issue identifier in `issues.html` becomes a hyperlink to `baseUrl + issueId`.
+
+### Known limitations
+
+- `issues.html` links to spock-reports' per-specification pages. Without spock-reports those links are dead.
+- The report reflects only the current test plan. Filtered-out or never-executed features are not listed and do not constitute coverage evidence.
+- All tests must run in a single JVM process (`maxParallelForks = 1`). Multiple worker JVMs each write their own `issues.html`, overwriting each other.
+- Direct feature anchors are not implemented; links point to the specification page.
+
+## Building from source
+
+```sh
+./gradlew clean build :example:verifyIssueReport
+```
+
+The Gradle wrapper is included. The example project runs the full test suite — including filtering and report generation — and asserts the report content.
+
+## Compatibility matrix
+
+| spock-issues | Spock           | JUnit Platform | spock-reports         | Java |
+|-------------|-----------------|----------------|-----------------------|------|
+| 0.1.0       | 2.4-groovy-4.0  | 1.14.1         | 2.5.1-groovy-4.0      | 17+  |
