@@ -113,6 +113,20 @@ When set, each issue identifier in `issues.html` becomes a hyperlink to `baseUrl
 ./gradlew clean build :example:verifyIssueReport
 ```
 
+## Publishing to Maven Central
+
+```sh
+export SIGNING_KEY=$(gpg --batch --pinentry-mode loopback --passphrase "$SIGNING_PASSWORD" \
+    --armor --export-secret-keys claude@itealisten.dk)
+export SIGNING_PASSWORD=<gpg passphrase>
+export CENTRAL_USERNAME=<Central Portal token username>
+export CENTRAL_PASSWORD=<Central Portal token password>
+
+./gradlew publishToMavenCentral
+```
+
+This builds a signed bundle, zips it, and uploads it to the Central Portal with `publishingType=AUTOMATIC`. The artifact appears on Maven Central within 10–30 minutes.
+
 The Gradle wrapper is included. The example project runs the full test suite — including filtering and report generation — and asserts the report content.
 
 ## Compatibility matrix
