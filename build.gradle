@@ -51,15 +51,57 @@ publishing {
     }
     repositories {
         maven {
-            name = 'central'
-            url = version.endsWith('-SNAPSHOT')
-                ? uri('https://central.sonatype.com/repository/maven-snapshots/')
-                : uri('https://central.sonatype.com/api/v1/publisher/upload')
+            name = 'staging'
+            url = layout.buildDirectory.dir('staging-deploy')
+        }
+        maven {
+            name = 'centralSnapshots'
+            url = uri('https://central.sonatype.com/repository/maven-snapshots/')
             credentials {
                 username = findProperty('centralUsername') ?: System.getenv('CENTRAL_USERNAME') ?: ''
                 password = findProperty('centralPassword') ?: System.getenv('CENTRAL_PASSWORD') ?: ''
             }
         }
+    }
+}
+
+// Bundle the staging directory into a ZIP and upload to Central Portal.
+// The Portal requires a multipart POST, not individual Maven PUTs.
+tasks.register('bundleStaging', Zip) {
+    dependsOn 'publishMavenJavaPublicationToStagingRepository'
+    from layout.buildDirectory.dir('staging-deploy')
+    archiveFileName = 'bundle.zip'
+    destinationDirectory = layout.buildDirectory.dir('bundle')
+}
+
+tasks.register('publishToMavenCentral') {
+    dependsOn 'bundleStaging'
+    doLast {
+        def bundle = layout.buildDirectory.file('bundle/bundle.zip').get().asFile
+        def username = findProperty('centralUsername') ?: System.getenv('CENTRAL_USERNAME') ?: ''
+        def password = findProperty('centralPassword') ?: System.getenv('CENTRAL_PASSWORD') ?: ''
+        def credentials = Base64.encoder.encodeToString("$username:$password".bytes)
+
+        def boundary = "----GradleBoundary${System.currentTimeMillis()}"
+        def url = new URL('https://central.sonatype.com/api/v1/publisher/upload?publishingType=AUTOMATIC')
+        def conn = (HttpURLConnection) url.openConnection()
+        conn.requestMethod = 'POST'
+        conn.doOutput = true
+        conn.setRequestProperty('Authorization', "Basic $credentials")
+        conn.setRequestProperty('Content-Type', "multipart/form-data; boundary=$boundary")
+
+        conn.outputStream.withStream { out ->
+            out.write("--$boundary\r\n".bytes)
+            out.write("Content-Disposition: form-data; name=\"bundle\"; filename=\"bundle.zip\"\r\n".bytes)
+            out.write("Content-Type: application/octet-stream\r\n\r\n".bytes)
+            out.write(bundle.bytes)
+            out.write("\r\n--$boundary--\r\n".bytes)
+        }
+
+        def code = conn.responseCode
+        def body = code < 400 ? conn.inputStream.text : conn.errorStream.text
+        if (code >= 400) throw new GradleException("Central Portal upload failed ($code): $body")
+        println "Central Portal upload successful ($code): $body"
     }
 }
 signing {
