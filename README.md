@@ -116,12 +116,18 @@ When set, each issue identifier in `issues.html` becomes a hyperlink to `baseUrl
 ## Publishing to Maven Central
 
 ```sh
-export SIGNING_KEY=$(gpg --batch --pinentry-mode loopback --passphrase "$SIGNING_PASSWORD" \
-    --armor --export-secret-keys claude@itealisten.dk)
-export SIGNING_PASSWORD=<gpg passphrase>
-export CENTRAL_USERNAME=<Central Portal token username>
-export CENTRAL_PASSWORD=<Central Portal token password>
+# 1. Enter credentials (not echoed to the terminal)
+read -s -p "GPG passphrase: "      SIGNING_PASSWORD && echo
+read -s -p "Central username: "    CENTRAL_USERNAME && echo
+read -s -p "Central password: "    CENTRAL_PASSWORD && echo
 
+# 2. Export the signing key using the passphrase
+export SIGNING_KEY=$(gpg --batch --pinentry-mode loopback \
+    --passphrase "$SIGNING_PASSWORD" \
+    --armor --export-secret-keys <key-email>)
+export SIGNING_PASSWORD CENTRAL_USERNAME CENTRAL_PASSWORD
+
+# 3. Build, sign, bundle and upload
 ./gradlew publishToMavenCentral
 ```
 
