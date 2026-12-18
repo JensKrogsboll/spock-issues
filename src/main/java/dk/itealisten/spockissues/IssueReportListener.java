@@ -74,27 +74,40 @@ public final class IssueReportListener implements TestExecutionListener {
         String issueBaseUrl = System.getProperty("spock.issues.baseUrl", "").trim();
         Path output = Path.of(directory);
         Files.createDirectories(output);
+        copyCss(output.resolve("issues.css"));
         Map<String, List<Entry>> index = new TreeMap<>();
         entries.values().forEach(e -> e.issues().forEach(issue -> index.computeIfAbsent(issue, k -> new ArrayList<>()).add(e)));
         StringBuilder html = new StringBuilder("<!doctype html><html lang='en'><meta charset='utf-8'><title>Tests by issue</title>"
-                + "<style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse;width:100%}td,th{padding:.6rem;text-align:left;border-bottom:1px solid #ddd}h2{margin-top:2rem}a{color:#175b9e}</style>"
-                + "<a href='index.html'>Specifications</a><h1>Tests by issue</h1><p>Current test plan only; filtered or undiscovered features are not coverage evidence.</p>");
+                + "<link rel='stylesheet' href='issues.css'>"
+                + "<a href='index.html'>Specifications</a><h1>Tests by issue</h1>"
+                + "<p>Current test plan only; filtered or undiscovered features are not coverage evidence.</p>");
         html.append("<p>").append(index.size()).append(" issues / ").append(entries.size()).append(" tagged features</p>");
+        html.append("<table><thead><tr><th>Issue</th><th>Specification</th><th>Feature</th><th>Result</th></tr></thead><tbody>");
         for (var group : index.entrySet()) {
             String issueId = group.getKey();
-            String issueHeading = issueBaseUrl.isEmpty()
+            List<Entry> rows = group.getValue();
+            rows.sort(Comparator.comparing(Entry::spec).thenComparing(Entry::feature));
+            String issueCell = issueBaseUrl.isEmpty()
                 ? escape(issueId)
                 : "<a href='" + escape(issueBaseUrl + issueId) + "'>" + escape(issueId) + "</a>";
-            html.append("<h2>").append(issueHeading).append("</h2><table><thead><tr><th>Specification</th><th>Feature</th><th>Result</th></tr></thead><tbody>");
-            group.getValue().sort(Comparator.comparing(Entry::spec).thenComparing(Entry::feature));
-            for (Entry entry : group.getValue()) {
-                html.append("<tr><td><a href='").append(escape(entry.spec())).append(".html'>").append(escape(entry.spec()))
-                    .append("</a></td><td>").append(escape(entry.feature())).append("</td><td>").append(escape(entry.result())).append("</td></tr>");
+            for (int i = 0; i < rows.size(); i++) {
+                Entry entry = rows.get(i);
+                html.append("<tr>");
+                if (i == 0) html.append("<td class='issue-cell' rowspan='").append(rows.size()).append("'>").append(issueCell).append("</td>");
+                html.append("<td><a href='").append(escape(entry.spec())).append(".html'>").append(escape(entry.spec())).append("</a></td>")
+                    .append("<td>").append(escape(entry.feature())).append("</td>")
+                    .append("<td class='result-").append(escape(entry.result())).append("'>").append(escape(entry.result())).append("</td>")
+                    .append("</tr>");
             }
-            html.append("</tbody></table>");
         }
-        html.append("</html>");
+        html.append("</tbody></table></html>");
         Files.writeString(output.resolve("issues.html"), html, StandardCharsets.UTF_8);
+    }
+
+    private void copyCss(Path target) throws IOException {
+        try (InputStream in = IssueReportListener.class.getResourceAsStream("issues.css")) {
+            if (in != null) Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     static String escape(String text) {
