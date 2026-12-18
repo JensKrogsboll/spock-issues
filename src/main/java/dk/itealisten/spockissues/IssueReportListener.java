@@ -74,10 +74,11 @@ public final class IssueReportListener implements TestExecutionListener {
         String issueBaseUrl = System.getProperty("spock.issues.baseUrl", "").trim();
         Path output = Path.of(directory);
         Files.createDirectories(output);
+        copyCss(output.resolve("issues.css"));
         Map<String, List<Entry>> index = new TreeMap<>();
         entries.values().forEach(e -> e.issues().forEach(issue -> index.computeIfAbsent(issue, k -> new ArrayList<>()).add(e)));
         StringBuilder html = new StringBuilder("<!doctype html><html lang='en'><meta charset='utf-8'><title>Tests by issue</title>"
-                + "<style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse;width:100%}td,th{padding:.6rem;text-align:left;border-bottom:1px solid #ddd}h2{margin-top:2rem}a{color:#175b9e}</style>"
+                + "<link rel='stylesheet' href='issues.css'>"
                 + "<a href='index.html'>Specifications</a><h1>Tests by issue</h1><p>Current test plan only; filtered or undiscovered features are not coverage evidence.</p>");
         html.append("<p>").append(index.size()).append(" issues / ").append(entries.size()).append(" tagged features</p>");
         for (var group : index.entrySet()) {
@@ -95,6 +96,12 @@ public final class IssueReportListener implements TestExecutionListener {
         }
         html.append("</html>");
         Files.writeString(output.resolve("issues.html"), html, StandardCharsets.UTF_8);
+    }
+
+    private void copyCss(Path target) throws IOException {
+        try (InputStream in = IssueReportListener.class.getResourceAsStream("issues.css")) {
+            if (in != null) Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     static String escape(String text) {
