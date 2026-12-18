@@ -4,7 +4,9 @@ plugins {
     id 'signing'
 }
 group = 'dk.itealisten'
-version = '0.1.0'
+// Version is derived from the release tag (v1.2.3 → 1.2.3) when passed via -Pversion.
+// Falls back to '0.0.0-SNAPSHOT' for local development builds.
+version = ((findProperty('version') ?: '0.0.0-SNAPSHOT') as String).replaceFirst(/^v/, '')
 allprojects { repositories { mavenCentral() } }
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(25) }

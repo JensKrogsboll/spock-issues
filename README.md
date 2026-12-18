@@ -125,7 +125,20 @@ When set, each issue identifier in `issues.html` becomes a hyperlink to `baseUrl
 ./gradlew clean build :example:verifyIssueReport
 ```
 
-## Publishing to Maven Central
+## Release process
+
+Releases are published to Maven Central automatically via GitHub Actions when a GitHub release is created.
+
+**Prerequisites:** the repository secrets `SIGNING_KEY`, `SIGNING_PASSWORD`, `CENTRAL_USERNAME` and `CENTRAL_PASSWORD` must be configured.
+
+```sh
+# Merge all changes to main, then:
+gh release create v0.2.0 --title "v0.2.0" --generate-notes
+```
+
+This creates the tag and the release in one step. The publish workflow picks up the tag name as the artifact version (`v0.2.0` → `0.2.0`), builds a signed bundle, and uploads it to Central Portal with `publishingType=AUTOMATIC`. The artifact appears on Maven Central within 10–30 minutes.
+
+### Manual publish (emergency / local)
 
 ```sh
 # 1. Enter credentials (not echoed to the terminal)
@@ -140,10 +153,8 @@ export SIGNING_KEY=$(gpg --batch --pinentry-mode loopback \
 export SIGNING_PASSWORD CENTRAL_USERNAME CENTRAL_PASSWORD
 
 # 3. Build, sign, bundle and upload
-./gradlew publishToMavenCentral
+./gradlew publishToMavenCentral -Pversion=0.2.0
 ```
-
-This builds a signed bundle, zips it, and uploads it to the Central Portal with `publishingType=AUTOMATIC`. The artifact appears on Maven Central within 10–30 minutes.
 
 The Gradle wrapper is included. The example project runs the full test suite — including filtering and report generation — and asserts the report content.
 

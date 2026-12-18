@@ -28,4 +28,4 @@ jobs:
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
-        run: ./gradlew publishToMavenCentral
+        run: ./gradlew publishToMavenCentral -Pversion=${{ github.ref_name }}
